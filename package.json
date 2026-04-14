@@ -1,0 +1,21 @@
+{
+  "name": "metabridge",
+  "version": "1.0.0",
+  "description": "Universal API integration system with semantic mapping and self-healing",
+  "main": "src/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "js-yaml": "^4.1.0",
+    "axios": "^1.6.0",
+    "pg": "^8.11.3",
+    "uuid": "^9.0.1"
+  },
+  "keywords": ["api", "integration", "openapi", "mapping"],
+  "author": "",
+  "license": "MIT"
+}

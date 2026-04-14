@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MetaBridge - API Integration Platform</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 8px; margin-bottom: 30px; }
+    .header h1 { font-size: 32px; margin-bottom: 10px; }
+    .header p { opacity: 0.9; }
+    .card { background: white; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+    .card h2 { margin-bottom: 16px; color: #333; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 8px; font-weight: 500; color: #555; }
+    textarea { width: 100%; min-height: 150px; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: monospace; font-size: 13px; resize: vertical; }
+    input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+    button { background: #667eea; color: white; border: none; padding: 12px 24px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: background 0.2s; }
+    button:hover { background: #5568d3; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    .mapping-list { margin-top: 16px; }
+    .mapping-item { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: #f9f9f9; border-radius: 6px; margin-bottom: 8px; }
+    .mapping-item .confidence { font-size: 12px; padding: 4px 8px; border-radius: 12px; }
+    .confidence.high { background: #d4edda; color: #155724; }
+    .confidence.medium { background: #fff3cd; color: #856404; }
+    .confidence.low { background: #f8d7da; color: #721c24; }
+    .status { padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; }
+    .status.created { background: #e2e3e5; color: #383d41; }
+    .status.active { background: #d4edda; color: #155724; }
+    .hidden { display: none; }
+    .two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .endpoint-info { background: #e7f3ff; padding: 12px; border-radius: 6px; margin-top: 16px; font-family: monospace; font-size: 13px; }
+    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌉 MetaBridge</h1>
+      <p>Universal API Integration Platform with Semantic Mapping</p>
+    </div>
+
+    <!-- Step 1: Create Integration -->
+    <div class="card" id="step1">
+      <h2>Step 1: Upload API Specifications</h2>
+      <div class="form-group">
+        <label>Integration Name</label>
+        <input type="text" id="integrationName" placeholder="My Integration">
+      </div>
+      <div class="two-column">
+        <div class="form-group">
+          <label>API A (OpenAPI JSON/YAML)</label>
+          <textarea id="apiASpec" placeholder='{"openapi": "3.0.0", "info": {"title": "API A"}, ...}'></textarea>
+        </div>
+        <div class="form-group">
+          <label>API B (OpenAPI JSON/YAML)</label>
+          <textarea id="apiBSpec" placeholder='{"openapi": "3.0.0", "info": {"title": "API B"}, ...}'></textarea>
+        </div>
+      </div>
+      <button onclick="createIntegration()">Create Integration</button>
+    </div>
+
+    <!-- Step 2: Generate Mappings -->
+    <div class="card hidden" id="step2">
+      <h2>Step 2: Review Semantic Mappings</h2>
+      <p style="margin-bottom: 16px; color: #666;">AI-generated field mappings with confidence scores</p>
+      <div id="mappingsContainer" class="mapping-list"></div>
+      <div style="margin-top: 20px;">
+        <button onclick="approveMappings()">Approve & Deploy</button>
+        <button onclick="reset()" style="background: #6c757d; margin-left: 10px;">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Step 3: Deployed -->
+    <div class="card hidden" id="step3">
+      <h2>✅ Integration Deployed</h2>
+      <div class="form-group">
+        <label>Bridge Endpoint</label>
+        <div class="endpoint-info" id="bridgeEndpoint"></div>
+      </div>
+      <div class="form-group">
+        <label>Test Request</label>
+        <textarea id="testPayload" placeholder='{"field": "value"}'></textarea>
+      </div>
+      <button onclick="testBridge()">Test Bridge</button>
+      <pre id="testResult" style="margin-top: 16px;"></pre>
+    </div>
+
+    <!-- Integrations List -->
+    <div class="card">
+      <h2>Active Integrations</h2>
+      <div id="integrationsList"></div>
+      <button onclick="loadIntegrations()" style="margin-top: 16px;">Refresh</button>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:3000';
+    let currentIntegrationId = null;
+    let currentMappings = [];
+
+    async function createIntegration() {
+      const name = document.getElementById('integrationName').value || 'Unnamed Integration';
+      const apiASpec = document.getElementById('apiASpec').value;
+      const apiBSpec = document.getElementById('apiBSpec').value;
+
+      if (!apiASpec || !apiBSpec) {
+        alert('Please provide both API specifications');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/integration/create`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, apiASpec, apiBSpec })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          currentIntegrationId = data.integrationId;
+          await generateMappings();
+        } else {
+          alert('Failed to create integration: ' + data.error);
+        }
+      } catch (error) {
+        alert('Error: ' + error.message);
+      }
+    }
+
+    async function generateMappings() {
+      try {
+        const res = await fetch(`${API_BASE}/integration/map/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ integrationId: currentIntegrationId })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          currentMappings = data.mappings;
+          displayMappings(data.mappings, data.confidenceReport);
+          document.getElementById('step1').classList.add('hidden');
+          document.getElementById('step2').classList.remove('hidden');
+        } else {
+          alert('Failed to generate mappings: ' + data.error);
+        }
+      } catch (error) {
+        alert('Error: ' + error.message);
+      }
+    }
+
+    function displayMappings(mappings, report) {
+      const container = document.getElementById('mappingsContainer');
+      container.innerHTML = `
+        <p style="margin-bottom: 12px;">
+          <strong>${report.total}</strong> mappings found: 
+          <span class="confidence high">${report.high} high</span>, 
+          <span class="confidence medium">${report.medium} medium</span>, 
+          <span class="confidence low">${report.low} low</span> confidence
+        </p>
+      `;
+
+      mappings.forEach(m => {
+        const confidenceClass = m.confidence >= 0.8 ? 'high' : m.confidence >= 0.5 ? 'medium' : 'low';
+        const div = document.createElement('div');
+        div.className = 'mapping-item';
+        div.innerHTML = `
+          <div>
+            <strong>${m.from}</strong> → <strong>${m.to}</strong>
+            ${m.transformFunction ? `<span style="color: #666; font-size: 12px; margin-left: 8px;">(${m.transformFunction})</span>` : ''}
+          </div>
+          <span class="confidence ${confidenceClass}">${(m.confidence * 100).toFixed(0)}%</span>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function approveMappings() {
+      const targetEndpoint = prompt('Enter target API endpoint:', 'https://api.example.com/endpoint');
+      if (!targetEndpoint) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/integration/map/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            integrationId: currentIntegrationId,
+            mappings: currentMappings,
+            targetEndpoint,
+            targetConfig: { method: 'POST' }
+          })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          document.getElementById('step2').classList.add('hidden');
+          document.getElementById('step3').classList.remove('hidden');
+          document.getElementById('bridgeEndpoint').textContent = `${API_BASE}${data.bridgeEndpoint}`;
+          loadIntegrations();
+        } else {
+          alert('Failed to approve: ' + data.error);
+        }
+      } catch (error) {
+        alert('Error: ' + error.message);
+      }
+    }
+
+    async function testBridge() {
+      const payload = document.getElementById('testPayload').value;
+      if (!payload) {
+        alert('Please enter test payload');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/bridge/${currentIntegrationId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload
+        });
+        const data = await res.json();
+        document.getElementById('testResult').textContent = JSON.stringify(data, null, 2);
+      } catch (error) {
+        document.getElementById('testResult').textContent = 'Error: ' + error.message;
+      }
+    }
+
+    async function loadIntegrations() {
+      try {
+        const res = await fetch(`${API_BASE}/integrations`);
+        const data = await res.json();
+
+        const container = document.getElementById('integrationsList');
+        if (data.integrations.length === 0) {
+          container.innerHTML = '<p style="color: #666;">No active integrations</p>';
+          return;
+        }
+
+        container.innerHTML = data.integrations.map(int => `
+          <div class="mapping-item">
+            <div>
+              <strong>${int.name}</strong>
+              <span style="color: #666; margin-left: 8px;">${int.id}</span>
+            </div>
+            <span class="status ${int.status}">${int.status}</span>
+          </div>
+        `).join('');
+      } catch (error) {
+        console.error('Failed to load integrations:', error);
+      }
+    }
+
+    function reset() {
+      document.getElementById('step1').classList.remove('hidden');
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step3').classList.add('hidden');
+      currentIntegrationId = null;
+      currentMappings = [];
+    }
+
+    // Load integrations on page load
+    loadIntegrations();
+  </script>
+</body>
+</html>

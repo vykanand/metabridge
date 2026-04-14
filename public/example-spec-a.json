@@ -1,0 +1,67 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "User Service API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/users": {
+      "post": {
+        "operationId": "createUser",
+        "summary": "Create a new user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "UserCreate": {
+        "type": "object",
+        "required": ["user_id", "full_name", "email_address"],
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "description": "Unique user identifier"
+          },
+          "full_name": {
+            "type": "string",
+            "description": "User's full name"
+          },
+          "email_address": {
+            "type": "string",
+            "description": "User's email address",
+            "format": "email"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "user_id": { "type": "string" },
+          "full_name": { "type": "string" },
+          "email_address": { "type": "string" }
+        }
+      }
+    }
+  }
+}
